@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-BRH7sONIjI1jdQEeZEFUSm3fowuVjKqmSmqgAI/4AC8='; script-src 'sha256-HNLBhxKR7qY765kdxtgUVDaamWvUyuEdDFYPLgT9im4='; worker-src 'self'; connect-src 'self'; font-src 'self'; img-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="theme-color" content="#14110f">
+<meta property="og:title" content="Galvani II">
+<title>Galvani II</title>
+<link rel="icon" type="image/svg+xml" href="icono.svg">
+<link rel="apple-touch-icon" href="icono.png">
+<link rel="preload" href="fuentes/galvani-serif.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face { font-family: "Galvani Serif"; src: url("fuentes/galvani-serif.woff2") format("woff2"); font-weight: 400 700; font-display: swap; size-adjust: 90%; }
+* { box-sizing: border-box; margin: 0; }
+html { height: 100%; background: #14110f; color-scheme: dark; }
+body { min-height: 100%; min-height: 100dvh; display: grid; place-items: center; padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom)); color: #f6f1e8; font: 400 16px/1.5 "Segoe UI Variable Text", "Segoe UI", "Avenir Next", "Helvetica Neue", Roboto, system-ui, sans-serif; }
+main { width: 100%; max-width: 340px; text-align: center; }
+main > svg { width: 84px; height: auto; fill: #f6f1e8; }
+h1 { margin: 30px 0 44px; font: 400 46px/1.05 "Galvani Serif", "Libre Bodoni", "Bodoni MT", Didot, serif; }
+form { text-align: left; }
+label { display: block; margin-bottom: 8px; font-size: 14px; color: rgba(246, 241, 232, .74); }
+.campo { position: relative; }
+input { width: 100%; height: 52px; padding: 0 64px 0 16px; border: 1px solid rgba(246, 241, 232, .34); border-radius: 2px; background: rgba(246, 241, 232, .05); color: inherit; font: inherit; font-size: 17px; }
+input:focus-visible { outline: 2px solid #dcbb80; outline-offset: 1px; }
+.campo button { position: absolute; inset: 1px 1px 1px auto; width: 60px; border: 0; background: none; color: rgba(246, 241, 232, .74); font: inherit; font-size: 14px; cursor: pointer; }
+[hidden] { display: none; }
+.entra:disabled { opacity: .6; }
+.entra { width: 100%; height: 52px; margin-top: 14px; border: 0; border-radius: 2px; background: #f6f1e8; color: #14110f; font: inherit; font-weight: 600; cursor: pointer; }
+button:focus-visible { outline: 2px solid #dcbb80; outline-offset: 2px; }
+p { min-height: 24px; margin-top: 16px; font-size: 15px; text-align: center; color: #f0b9a4; }
+@media (max-height: 460px) { h1 { margin: 14px 0 18px; font-size: 34px; } main > svg { width: 52px; } }
+</style>
+</head>
+<body>
+<main hidden>
+<svg viewBox="-1.02 41.09 140.42 127.86" role="img" aria-label="V4"><path fill-rule="evenodd" d="M-1.022 53.886L41.084 168.951L65.478 168.951L85.757 114.206L62.023 114.206L53.302 137.755L10.073 53.886ZM89.17 41.09L66.7 102.06L108.6 102.06L108.6 116.968L128.45 116.968L128.45 102.06L131.849 102.06L139.402 81.42L128.45 81.42L128.45 65.842L108.6 65.842L108.6 81.42L97.976 81.42L112.924 41.09Z"/></svg>
+<h1>Galvani II</h1>
+<form>
+<label for="clave">Contraseña</label>
+<div class="campo"><input id="clave" name="clave" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="200" required aria-describedby="aviso"><button type="button" aria-controls="clave" aria-pressed="false">Ver</button></div>
+<button class="entra">Entrar</button>
+</form>
+<p id="aviso" role="alert"></p>
+</main>
+<noscript>Activa JavaScript para abrir la web.</noscript>
+<script type="module">
+const $ = (s) => document.querySelector(s), clave = $('#clave'), aviso = $('#aviso'), ver = $('.campo button'), entra = $('.entra'), DIAS = 30, T = new TextEncoder();
+const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const almacen = () => new Promise((si, no) => { const p = indexedDB.open('galvani-ii-puerta', 1); p.onupgradeneeded = () => p.result.createObjectStore('llaves'); p.onsuccess = () => si(p.result); p.onerror = () => no(p.error); });
+const pide = async (modo, f) => { const b = await almacen(); try { return await new Promise((si, no) => { const t = b.transaction('llaves', modo), r = f(t.objectStore('llaves')); t.oncomplete = () => si(r.result); t.onerror = t.onabort = () => no(t.error); }); } finally { b.close(); } };
+const cerradura = async () => { const r = await fetch('llave.json', { cache: 'no-cache' }); if (!r.ok) throw new Error(r.status); return r.json(); };
+const veces = (n) => { try { if (n !== undefined) sessionStorage.puerta = `${n} ${Date.now()}`; const [v, t] = (sessionStorage.puerta || '0 0').split(' '); return Date.now() - t < 20000 ? +v : 0; } catch { return 0; } };      // para no dar vueltas sin fin si el navegador no deja
+const NO_VALE = 'Este navegador no puede abrirla. Ábrela en Safari o en Chrome.';
+
+async function llaves(escrita, c) {                                                                // de la contraseña sale la llave que abre la llave de los archivos
+  const limpia = escrita.normalize('NFKC').toLowerCase().replace(/[\s-]+/g, '');
+  const p = await crypto.subtle.importKey('raw', T.encode(limpia), 'PBKDF2', false, ['deriveKey']);
+  const a = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: bytes(c.sal), iterations: c.vueltas }, p, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  let k; try { k = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes(c.iv) }, a, bytes(c.llave)); } catch { return null; }
+  const h = await crypto.subtle.importKey('raw', k, 'HKDF', false, ['deriveKey']), de = (info, tipo, usos) => crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(32), info: T.encode(info) }, h, tipo, false, usos);
+  return { id: c.id, hasta: Date.now() + DIAS * 864e5, datos: await de('datos', { name: 'AES-GCM', length: 256 }, ['decrypt']), nombres: await de('nombres', { name: 'HMAC', hash: 'SHA-256', length: 256 }, ['sign']) };
+}
+async function pasa() {
+  if (veces() >= 2) { veces(0); throw new Error('no-vale'); }
+  await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }); const r = await navigator.serviceWorker.ready;
+  if (r.active.state !== 'activated') await new Promise((f) => { const w = r.active, m = () => w.state === 'activated' && f(); w.addEventListener('statechange', m); m(); });
+  veces(veces() + 1); location.reload();
+}
+
+ver.onclick = () => { const v = clave.type === 'password'; clave.type = v ? 'text' : 'password'; ver.textContent = v ? 'Ocultar' : 'Ver'; ver.setAttribute('aria-pressed', v); clave.focus(); };
+$('form').onsubmit = async (e) => {
+  e.preventDefault(); if (entra.disabled || !clave.value.trim()) return; entra.disabled = true; entra.textContent = 'Entrando…'; aviso.textContent = '';
+  try {
+    const k = await llaves(clave.value, await cerradura());
+    if (k) { await pide('readwrite', (s) => s.put(k, 'llave')); veces(0); await pasa(); return; }
+    aviso.textContent = 'La contraseña no es correcta.'; clave.select();
+  } catch (x) { aviso.textContent = x.message === 'no-vale' || x.name !== 'TypeError' && x.name !== 'Error' ? NO_VALE : 'No hay conexión. Prueba otra vez.'; }
+  entra.disabled = false; entra.textContent = 'Entrar';
+};
+(async () => {                                                                                    // quien ya la escribió en este aparato pasa sin volver a escribirla
+  const vale = 'serviceWorker' in navigator && self.crypto?.subtle && self.indexedDB;
+  if (vale) try { const k = await pide('readonly', (s) => s.get('llave')); if (k && k.hasta > Date.now() && k.id === (await cerradura()).id) { await pasa(); return; } } catch (x) { if (x.message === 'no-vale') aviso.textContent = NO_VALE; }
+  else { aviso.textContent = NO_VALE; entra.disabled = clave.disabled = true; }
+  $('main').hidden = false; if (matchMedia('(pointer: fine)').matches) clave.focus();
+})();
+</script>
+</body>
+</html>
