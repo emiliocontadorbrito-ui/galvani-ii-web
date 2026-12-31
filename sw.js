@@ -32,7 +32,7 @@ async function responde(p, u, n) {
   if (!k) return entra ? fetch(p) : new Response(null, { status: 401 });
   let id = nombres.get(n); if (!id) { id = [...new Uint8Array(await crypto.subtle.sign('HMAC', k.nombres, T.encode(n)))].slice(0, 16).map((x) => x.toString(16).padStart(2, '0')).join(''); nombres.set(n, id); }
   const v = u.searchParams.get('v'), cache = p.cache === 'reload' || p.cache === 'no-store' ? p.cache : v ? 'force-cache' : 'no-cache';      // lo que lleva versión no cambia nunca
-  const r = await fetch(`${BASE}d/${id.slice(0, 2)}/${id.slice(2)}${v ? '?v=' + encodeURIComponent(v) : ''}`, { cache, signal: entra ? undefined : p.signal });
+  const r = await trae(`${BASE}d/${id.slice(0, 2)}/${id.slice(2)}${v ? '?v=' + encodeURIComponent(v) : ''}`, { cache, signal: entra ? undefined : p.signal });
   if (!r.ok) return new Response(null, { status: r.status });
   const largo = r.headers.get('Content-Encoding') ? 0 : +(r.headers.get('Content-Length') || 0), cola = T.encode(n + '\0'), H = { 'Content-Type': TIPOS[n.split('.').pop()] || 'application/octet-stream', 'Cache-Control': v ? 'private, max-age=31536000, immutable' : 'no-cache', 'X-Content-Type-Options': 'nosniff' };
   if (largo > CABEZA + TROZO + SELLO && r.body) { H['Content-Length'] = largo - CABEZA - SELLO * Math.ceil((largo - CABEZA) / (TROZO + SELLO)); return new Response(segunLlega(r.body, largo, k, cola), { headers: H }); }
@@ -40,6 +40,13 @@ async function responde(p, u, n) {
   for (let i = 0, a = CABEZA; a < b.length; i++, a += TROZO + SELLO) partes.push(await abre(b, a, i, k, cola));
   if (!partes.length) throw new Error('vacío');
   return new Response(partes.length > 1 ? new Blob(partes) : partes[0], { headers: H });
+}
+
+async function trae(u, q) {                                                                        // si el servidor frena (429) o falla, se espera un poco y se vuelve a pedir. Siempre de nuevo: el navegador guarda también los fallos y, si no, los repetiría
+  for (let k = 0; ; k++) {
+    const r = await fetch(u, k ? { ...q, cache: 'reload' } : q); if (r.ok || k === 5 || k && r.status === 404) return r;
+    await new Promise((f) => setTimeout(f, r.status === 404 ? 0 : 250 * 2 ** k + Math.random() * 300)); if (q.signal?.aborted) throw new DOMException('', 'AbortError');
+  }
 }
 
 function abre(b, a, i, k, cola) {                                                                 // cada trozo lleva su sello: si falta uno, sobra o está cambiado de sitio, no se abre
